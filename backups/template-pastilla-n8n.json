@@ -1,9 +1,7 @@
 [
   {
-    "updatedAt": "2026-11-20T04:20:21.687Z",
-    "createdAt": "2026-10-17T15:56:32.640Z",
     "id": "X5It9YPSIVFQVzOD",
-    "name": "AYRA - Pastilla (aviso + check + CSV)",
+    "name": "AYRA - Pastilla (aviso + CSV)",
     "description": null,
     "active": true,
     "isArchived": false,
@@ -65,11 +63,11 @@
       {
         "parameters": {
           "method": "POST",
-          "url": "https://api.telegram.org/bot8669529962:AAG-xNtcH9APh0TVN3uK9IONP9ni1AKuy5E/sendMessage",
+          "url": "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/sendMessage",
           "sendBody": true,
           "specifyBody": "json",
           "jsonBody": {
-            "chat_id": "6189252343",
+            "chat_id": "<CHAT_ID>",
             "parse_mode": "HTML",
             "text": "=💊 <b>Es hora de tu pastilla</b>\n\nAviso {{ $json.numeroAviso }} · {{ $json.fechaAvisoLabel }}\n\nCuando la hayas tomado, toca el boton de abajo.",
             "reply_markup": {
@@ -77,7 +75,7 @@
                 [
                   {
                     "text": "✅ Ya la tome",
-                    "url": "=http://g7-server.tail1dbbc4.ts.net:5678/webhook/ayra-pill-check?f={{ $json.fechaAviso }}&s=a7f3c9e2b1d8465f0a3c"
+                    "callback_data": "=pill:ok:{{ $json.fechaAviso }}"
                   }
                 ]
               ]
@@ -147,11 +145,11 @@
       {
         "parameters": {
           "method": "POST",
-          "url": "https://api.telegram.org/bot8669529962:AAG-xNtcH9APh0TVN3uK9IONP9ni1AKuy5E/sendMessage",
+          "url": "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/sendMessage",
           "sendBody": true,
           "specifyBody": "json",
           "jsonBody": {
-            "chat_id": "6189252343",
+            "chat_id": "<CHAT_ID>",
             "parse_mode": "HTML",
             "text": "=⚠️ <b>Te olvidaste de tomar la pastilla</b>\n\nAviso {{ $json.numeroAviso }} · {{ $json.fechaLabel }} sigue sin confirmar.\n\nCuando la hayas tomado, toca el boton de abajo. Este mensaje se borra cuando confirmas (y si no, manana con la limpieza).",
             "reply_markup": {
@@ -159,7 +157,7 @@
                 [
                   {
                     "text": "✅ Ya la tome",
-                    "url": "=http://g7-server.tail1dbbc4.ts.net:5678/webhook/ayra-pill-check?f={{ $json.fecha }}&s=a7f3c9e2b1d8465f0a3c"
+                    "callback_data": "=pill:ok:{{ $json.fecha }}"
                   }
                 ]
               ]
@@ -275,11 +273,11 @@
       {
         "parameters": {
           "method": "POST",
-          "url": "https://api.telegram.org/bot8669529962:AAG-xNtcH9APh0TVN3uK9IONP9ni1AKuy5E/deleteMessage",
+          "url": "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/deleteMessage",
           "sendBody": true,
           "specifyBody": "json",
           "jsonBody": {
-            "chat_id": "6189252343",
+            "chat_id": "<CHAT_ID>",
             "message_id": "={{ $json.message_id }}"
           },
           "options": {
@@ -528,272 +526,6 @@
         ]
       },
       {
-        "parameters": {
-          "path": "ayra-pill-check",
-          "responseMode": "responseNode",
-          "options": {}
-        },
-        "id": "65b75891-abf5-4e27-8265-09822a464a5a",
-        "name": "Boton: confirmacion recibida",
-        "type": "n8n-nodes-base.webhook",
-        "typeVersion": 2.1,
-        "position": [
-          0,
-          1296
-        ],
-        "webhookId": "a94e11ea-e258-4219-9716-3ab3d0764dcd"
-      },
-      {
-        "parameters": {
-          "jsCode": "const SECRET = 'a7f3c9e2b1d8465f0a3c';\nconst q = $input.first().json.query || {};\nconst fecha = String(q.f || '');\nconst ok = String(q.s || '') === SECRET && fecha.length === 10;\nreturn [{ json: { ok, fecha } }];"
-        },
-        "id": "e17fed4e-27f6-4f35-8998-aaa143a5f0c6",
-        "name": "Validar link",
-        "type": "n8n-nodes-base.code",
-        "typeVersion": 2,
-        "position": [
-          256,
-          1584
-        ]
-      },
-      {
-        "parameters": {
-          "conditions": {
-            "options": {
-              "caseSensitive": true,
-              "leftValue": "",
-              "typeValidation": "strict",
-              "version": 1
-            },
-            "conditions": [
-              {
-                "leftValue": "={{ $json.ok }}",
-                "operator": {
-                  "type": "boolean",
-                  "operation": "true"
-                }
-              }
-            ],
-            "combinator": "and"
-          },
-          "options": {}
-        },
-        "id": "79031774-7f33-4a23-9a0b-898663301ef7",
-        "name": "Link valido?",
-        "type": "n8n-nodes-base.if",
-        "typeVersion": 2.3,
-        "position": [
-          480,
-          1584
-        ]
-      },
-      {
-        "parameters": {
-          "operation": "get",
-          "dataTableId": {
-            "__rl": true,
-            "mode": "list",
-            "value": "MIEQ3VahWrnR8fQo"
-          },
-          "matchType": "allConditions",
-          "filters": {
-            "conditions": [
-              {
-                "keyName": "fecha",
-                "keyValue": "={{ $json.fecha }}"
-              }
-            ]
-          },
-          "limit": 1
-        },
-        "id": "60374e2b-01a8-4a90-bd55-f40100696be3",
-        "name": "Buscar aviso de esa fecha",
-        "type": "n8n-nodes-base.dataTable",
-        "typeVersion": 1.1,
-        "position": [
-          704,
-          1488
-        ],
-        "alwaysOutputData": true
-      },
-      {
-        "parameters": {
-          "conditions": {
-            "options": {
-              "caseSensitive": true,
-              "leftValue": "",
-              "typeValidation": "loose",
-              "version": 1
-            },
-            "conditions": [
-              {
-                "leftValue": "={{ $json.estado }}",
-                "operator": {
-                  "type": "string",
-                  "operation": "equals"
-                },
-                "rightValue": "pendiente"
-              }
-            ],
-            "combinator": "and"
-          },
-          "options": {}
-        },
-        "id": "48e3562e-5578-4c8e-a9b8-2d1029ec0554",
-        "name": "Estaba pendiente?",
-        "type": "n8n-nodes-base.if",
-        "typeVersion": 2.3,
-        "position": [
-          928,
-          1488
-        ]
-      },
-      {
-        "parameters": {
-          "operation": "update",
-          "dataTableId": {
-            "__rl": true,
-            "mode": "list",
-            "value": "MIEQ3VahWrnR8fQo"
-          },
-          "matchType": "allConditions",
-          "filters": {
-            "conditions": [
-              {
-                "keyName": "fecha",
-                "keyValue": "={{ $json.fecha }}"
-              }
-            ]
-          },
-          "columns": {
-            "mappingMode": "defineBelow",
-            "matchingColumns": [
-              "fecha"
-            ],
-            "value": {
-              "estado": "confirmado",
-              "confirmado_at": "={{ $now.toISO() }}"
-            }
-          },
-          "options": {}
-        },
-        "id": "b9ec83e4-302f-4012-b1dd-071405253864",
-        "name": "Marcar como confirmado",
-        "type": "n8n-nodes-base.dataTable",
-        "typeVersion": 1.1,
-        "position": [
-          1152,
-          1296
-        ]
-      },
-      {
-        "parameters": {
-          "method": "POST",
-          "url": "https://api.telegram.org/bot8669529962:AAG-xNtcH9APh0TVN3uK9IONP9ni1AKuy5E/editMessageText",
-          "sendBody": true,
-          "specifyBody": "json",
-          "jsonBody": {
-            "chat_id": "6189252343",
-            "message_id": "={{ $('Buscar aviso de esa fecha').first().json.message_id }}",
-            "parse_mode": "HTML",
-            "text": "=✅ <b>Confirmado</b> a las {{ $now.toFormat('HH:mm') }}\n\nAviso {{ $('Buscar aviso de esa fecha').first().json.numero }} · {{ $('Buscar aviso de esa fecha').first().json.fecha.split('-').reverse().join('/') }}",
-            "reply_markup": {
-              "inline_keyboard": []
-            }
-          },
-          "options": {
-            "timeout": 15000
-          }
-        },
-        "id": "eb5e71bc-5dff-4cb8-a253-c4cef486c83d",
-        "name": "Marcar mensaje como confirmado",
-        "type": "n8n-nodes-base.httpRequest",
-        "typeVersion": 4.5,
-        "position": [
-          1376,
-          1392
-        ],
-        "retryOnFail": true,
-        "maxTries": 2,
-        "waitBetweenTries": 2000,
-        "onError": "continueRegularOutput"
-      },
-      {
-        "parameters": {
-          "respondWith": "text",
-          "responseBody": "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"></head><body style=\"font-family:-apple-system,sans-serif;text-align:center;padding:48px 24px\"><div style=\"font-size:48px\">✅</div><h2>Listo, quedo registrado</h2><p style=\"color:#666\">Ya podes cerrar esta pagina.</p></body></html>",
-          "options": {
-            "responseCode": 200,
-            "responseHeaders": {
-              "entries": [
-                {
-                  "name": "Content-Type",
-                  "value": "text/html; charset=utf-8"
-                }
-              ]
-            }
-          }
-        },
-        "id": "f0f15633-f355-4b17-8f00-6112fedd4c24",
-        "name": "Responder confirmado",
-        "type": "n8n-nodes-base.respondToWebhook",
-        "typeVersion": 1.5,
-        "position": [
-          2048,
-          1392
-        ]
-      },
-      {
-        "parameters": {
-          "respondWith": "text",
-          "responseBody": "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"></head><body style=\"font-family:-apple-system,sans-serif;text-align:center;padding:48px 24px\"><div style=\"font-size:48px\">☑️</div><h2>Ese aviso ya estaba registrado</h2><p style=\"color:#666\">No hace falta hacer nada.</p></body></html>",
-          "options": {
-            "responseCode": 200,
-            "responseHeaders": {
-              "entries": [
-                {
-                  "name": "Content-Type",
-                  "value": "text/html; charset=utf-8"
-                }
-              ]
-            }
-          }
-        },
-        "id": "fb18fc5a-ce34-4307-b40a-15ed788e67be",
-        "name": "Responder ya registrado",
-        "type": "n8n-nodes-base.respondToWebhook",
-        "typeVersion": 1.5,
-        "position": [
-          1152,
-          1584
-        ]
-      },
-      {
-        "parameters": {
-          "respondWith": "text",
-          "responseBody": "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"></head><body style=\"font-family:-apple-system,sans-serif;text-align:center;padding:48px 24px\"><div style=\"font-size:48px\">❌</div><h2>Link invalido</h2><p style=\"color:#666\">Este link no es valido.</p></body></html>",
-          "options": {
-            "responseCode": 200,
-            "responseHeaders": {
-              "entries": [
-                {
-                  "name": "Content-Type",
-                  "value": "text/html; charset=utf-8"
-                }
-              ]
-            }
-          }
-        },
-        "id": "76663d6a-1293-43fa-aea0-0e99466d70c5",
-        "name": "Responder link invalido",
-        "type": "n8n-nodes-base.respondToWebhook",
-        "typeVersion": 1.5,
-        "position": [
-          704,
-          1680
-        ]
-      },
-      {
         "id": "3f1f6c0a-2873-4464-8a4f-72db65e928f7",
         "name": "Toca aviso hoy?",
         "type": "n8n-nodes-base.if",
@@ -981,132 +713,6 @@
           },
           "options": {}
         }
-      },
-      {
-        "id": "0b85ba5a-4097-459b-83e1-47f24d76777d",
-        "name": "Hay recordatorio?",
-        "type": "n8n-nodes-base.if",
-        "typeVersion": 2.3,
-        "position": [
-          1600,
-          1584
-        ],
-        "parameters": {
-          "conditions": {
-            "options": {
-              "caseSensitive": true,
-              "leftValue": "",
-              "typeValidation": "loose",
-              "version": 1
-            },
-            "conditions": [
-              {
-                "leftValue": "={{ Number($('Buscar aviso de esa fecha').first().json.aviso_final_message_id) }}",
-                "operator": {
-                  "type": "number",
-                  "operation": "gt"
-                },
-                "rightValue": 0
-              }
-            ],
-            "combinator": "and"
-          },
-          "options": {}
-        }
-      },
-      {
-        "id": "b18701f0-5ec8-45b8-834e-4283f618e5a8",
-        "name": "Borrar recordatorio en Telegram",
-        "type": "n8n-nodes-base.httpRequest",
-        "typeVersion": 4.5,
-        "position": [
-          1824,
-          1584
-        ],
-        "parameters": {
-          "method": "POST",
-          "url": "https://api.telegram.org/bot8669529962:AAG-xNtcH9APh0TVN3uK9IONP9ni1AKuy5E/deleteMessage",
-          "sendBody": true,
-          "specifyBody": "json",
-          "jsonBody": {
-            "chat_id": "6189252343",
-            "message_id": "={{ $('Buscar aviso de esa fecha').first().json.aviso_final_message_id }}"
-          },
-          "options": {
-            "timeout": 15000
-          }
-        },
-        "onError": "continueRegularOutput"
-      },
-      {
-        "id": "938fb626-ecb6-457d-a9b9-306aca99fa2d",
-        "name": "Se borro el recordatorio?",
-        "type": "n8n-nodes-base.if",
-        "typeVersion": 2.3,
-        "position": [
-          2048,
-          1584
-        ],
-        "parameters": {
-          "conditions": {
-            "options": {
-              "caseSensitive": true,
-              "leftValue": "",
-              "typeValidation": "loose",
-              "version": 1
-            },
-            "conditions": [
-              {
-                "leftValue": "={{ $json.ok }}",
-                "operator": {
-                  "type": "boolean",
-                  "operation": "true"
-                },
-                "rightValue": ""
-              }
-            ],
-            "combinator": "and"
-          },
-          "options": {}
-        }
-      },
-      {
-        "id": "2661ba18-fab6-4767-94db-3838a71c3099",
-        "name": "Marcar recordatorio borrado",
-        "type": "n8n-nodes-base.dataTable",
-        "typeVersion": 1.1,
-        "position": [
-          2272,
-          1584
-        ],
-        "parameters": {
-          "operation": "update",
-          "dataTableId": {
-            "__rl": true,
-            "mode": "list",
-            "value": "MIEQ3VahWrnR8fQo"
-          },
-          "matchType": "allConditions",
-          "filters": {
-            "conditions": [
-              {
-                "keyName": "fecha",
-                "condition": "eq",
-                "keyValue": "={{ $('Buscar aviso de esa fecha').first().json.fecha }}"
-              }
-            ]
-          },
-          "columns": {
-            "mappingMode": "defineBelow",
-            "matchingColumns": [
-              "fecha"
-            ],
-            "value": {
-              "aviso_final_borrado": true
-            }
-          },
-          "options": {}
-        }
       }
     ],
     "connections": {
@@ -1275,85 +881,6 @@
           ]
         ]
       },
-      "Boton: confirmacion recibida": {
-        "main": [
-          [
-            {
-              "node": "Validar link",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Validar link": {
-        "main": [
-          [
-            {
-              "node": "Link valido?",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Link valido?": {
-        "main": [
-          [
-            {
-              "node": "Buscar aviso de esa fecha",
-              "type": "main",
-              "index": 0
-            }
-          ],
-          [
-            {
-              "node": "Responder link invalido",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Buscar aviso de esa fecha": {
-        "main": [
-          [
-            {
-              "node": "Estaba pendiente?",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Estaba pendiente?": {
-        "main": [
-          [
-            {
-              "node": "Marcar como confirmado",
-              "type": "main",
-              "index": 0
-            },
-            {
-              "node": "Marcar mensaje como confirmado",
-              "type": "main",
-              "index": 0
-            },
-            {
-              "node": "Hay recordatorio?",
-              "type": "main",
-              "index": 0
-            }
-          ],
-          [
-            {
-              "node": "Responder ya registrado",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
       "Decidir que toca hoy": {
         "main": [
           [
@@ -1443,51 +970,6 @@
           [
             {
               "node": "Leer tabla para el olvido",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Hay recordatorio?": {
-        "main": [
-          [
-            {
-              "node": "Borrar recordatorio en Telegram",
-              "type": "main",
-              "index": 0
-            }
-          ],
-          []
-        ]
-      },
-      "Marcar mensaje como confirmado": {
-        "main": [
-          [
-            {
-              "node": "Responder confirmado",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Borrar recordatorio en Telegram": {
-        "main": [
-          [
-            {
-              "node": "Se borro el recordatorio?",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Se borro el recordatorio?": {
-        "main": [
-          [
-            {
-              "node": "Marcar recordatorio borrado",
               "type": "main",
               "index": 0
             }
@@ -1598,58 +1080,14 @@
           "ad6d6a3b-fc07-4771-9cb4-e2835a3f7ed5"
         ],
         "description": "Genera el CSV todos los dias 23:55 y lo entrega por el link."
-      },
-      {
-        "id": "44d172be-ea24-4534-b20d-bfb24b5baeaa",
-        "name": "Confirmacion (boton)",
-        "nodeIds": [
-          "e17fed4e-27f6-4f35-8998-aaa143a5f0c6",
-          "79031774-7f33-4a23-9a0b-898663301ef7",
-          "60374e2b-01a8-4a90-bd55-f40100696be3",
-          "48e3562e-5578-4c8e-a9b8-2d1029ec0554",
-          "b9ec83e4-302f-4012-b1dd-071405253864",
-          "eb5e71bc-5dff-4cb8-a253-c4cef486c83d",
-          "0b85ba5a-4097-459b-83e1-47f24d76777d",
-          "b18701f0-5ec8-45b8-834e-4283f618e5a8",
-          "938fb626-ecb6-457d-a9b9-306aca99fa2d",
-          "2661ba18-fab6-4767-94db-3838a71c3099",
-          "f0f15633-f355-4b17-8f00-6112fedd4c24",
-          "fb18fc5a-ce34-4307-b40a-15ed788e67be",
-          "76663d6a-1293-43fa-aea0-0e99466d70c5"
-        ],
-        "description": "Cuando tocas el boton: registra la toma, edita el aviso a confirmado y borra el recordatorio."
       }
     ],
     "pinData": {},
-    "versionId": "7b19d020-b27b-4749-b868-50966a0645c4",
-    "activeVersionId": "7b19d020-b27b-4749-b868-50966a0645c4",
-    "versionCounter": 18,
-    "triggerCount": 6,
+    "versionId": "f58f8fba-524a-465d-b48d-fe33a1d1c5a9",
+    "activeVersionId": "f58f8fba-524a-465d-b48d-fe33a1d1c5a9",
+    "versionCounter": 19,
+    "triggerCount": 5,
     "sourceWorkflowId": null,
-    "tags": [],
-    "shared": [
-      {
-        "updatedAt": "2026-10-17T15:56:32.663Z",
-        "createdAt": "2026-10-17T15:56:32.663Z",
-        "role": "workflow:owner",
-        "workflowId": "X5It9YPSIVFQVzOD",
-        "projectId": "WdHzGMuZRrdypSOK",
-        "project": {
-          "updatedAt": "2026-03-22T03:07:06.426Z",
-          "createdAt": "2026-03-07T04:26:41.748Z",
-          "id": "WdHzGMuZRrdypSOK",
-          "name": "Patricio Romero <patriciooscarr0@gmail.com>",
-          "type": "personal",
-          "icon": null,
-          "description": null,
-          "customTelemetryTags": [],
-          "creatorId": "0b734f09-0fae-4211-8749-c806b3186296"
-        }
-      }
-    ],
-    "versionMetadata": {
-      "name": "Added Se borro el recordatorio?, Marcar recordatorio borrado; updated Marcar co…",
-      "description": "Added nodes: Se borro el recordatorio?, Marcar recordatorio borrado\nUpdated nodes: Marcar como confirmado\nConnections: 2 added, 0 removed"
-    }
+    "tags": []
   }
 ]
