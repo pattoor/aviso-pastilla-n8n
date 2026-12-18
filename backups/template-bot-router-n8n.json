@@ -1,0 +1,1365 @@
+[
+  {
+    "id": "LLUw4sH5YxCj4PJ3",
+    "name": "AYRA Autom - Bot menu y router",
+    "description": "Bot @ayra_autom_bot: polling getUpdates, menu principal, submenu Pastilla y confirmacion por callback.",
+    "active": true,
+    "isArchived": false,
+    "nodes": [
+      {
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "seconds",
+                "secondsInterval": 5
+              }
+            ]
+          }
+        },
+        "id": "f5e6e1a9-4adb-4f92-9298-3304893f554a",
+        "name": "Poll cada 5 s",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.3,
+        "position": [
+          0,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const row = $input.first().json || {};\nconst n = Number(row.offset || 0);\nreturn [{ json: { offset: Number.isFinite(n) ? n : 0 } }];"
+        },
+        "id": "aceb4c71-bc22-4b35-8c2c-e91de72a4dee",
+        "name": "Preparar offset",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          300,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "url": "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/getUpdates",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "offset",
+                "value": "={{ $json.offset }}"
+              },
+              {
+                "name": "timeout",
+                "value": "0"
+              }
+            ]
+          },
+          "options": {
+            "timeout": 4500
+          }
+        },
+        "id": "020685fe-9ae6-488a-b03e-6016ae2c54d2",
+        "name": "Telegram getUpdates",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          450,
+          0
+        ],
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Procesa como maximo 1 update por tick. El offset se persiste en la Data Table bot_estado.\nconst CHAT_ID = '<CHAT_ID>';\nconst res = $input.first().json || {};\nconst updates = Array.isArray(res.result) ? res.result : [];\nif (updates.length === 0) return [];\n\nconst up = updates[0];\nconst updId = Number(up.update_id || 0);\nconst nuevoOffset = updId + 1;\n\nconst esFecha = (s) => {\n  const t = String(s);\n  if (t.length !== 10 || t[4] !== '-' || t[7] !== '-') return false;\n  for (let i = 0; i < 10; i = i + 1) {\n    if (i === 4 || i === 7) continue;\n    const c = t[i];\n    if (c < '0' || c > '9') return false;\n  }\n  return true;\n};\n\nif (up.callback_query) {\n  const cq = up.callback_query;\n  const fromId = String((cq.from && cq.from.id) || '');\n  const msg = cq.message || {};\n  const chatId = String((msg.chat && msg.chat.id) || '');\n  if (fromId !== CHAT_ID || chatId !== CHAT_ID) {\n    return [{ json: { accion: 'sin_cambios', nuevoOffset: nuevoOffset } }];\n  }\n  const data = String(cq.data || '');\n  const out = {\n    callbackQueryId: cq.id,\n    messageId: msg.message_id,\n    chatId: chatId,\n    fromId: fromId,\n    data: data,\n    nuevoOffset: nuevoOffset,\n  };\n  if (data === 'menu:pill') return [{ json: Object.assign({}, out, { accion: 'submenu_pastilla' }) }];\n  if (data === 'menu:main') return [{ json: Object.assign({}, out, { accion: 'volver_menu' }) }];\n  if (data === 'menu:close') return [{ json: Object.assign({}, out, { accion: 'cerrar_menu' }) }];\n  if (data === 'pill:last') return [{ json: Object.assign({}, out, { accion: 'consultar_ultimo' }) }];\n  if (data === 'pill:last5') return [{ json: Object.assign({}, out, { accion: 'consultar_ultimos5' }) }];\n  if (data.indexOf('pill:ok:') === 0) {\n    const fecha = data.slice('pill:ok:'.length);\n    if (!esFecha(fecha)) return [{ json: Object.assign({}, out, { accion: 'callback_desconocido' }) }];\n    return [{ json: Object.assign({}, out, { accion: 'confirmar_pastilla', fecha: fecha }) }];\n  }\n  return [{ json: Object.assign({}, out, { accion: 'callback_desconocido' }) }];\n}\n\nif (up.message) {\n  const msg = up.message;\n  const chatId = String((msg.chat && msg.chat.id) || '');\n  if (chatId !== CHAT_ID) {\n    return [{ json: { accion: 'sin_cambios', nuevoOffset: nuevoOffset } }];\n  }\n  const text = String(msg.text || '').trim();\n  const cmd = text.split(' ')[0].split('@')[0];\n  if (cmd === '/start' || cmd === '/menu') {\n    return [{ json: { accion: 'mostrar_menu', chatId: chatId, nuevoOffset: nuevoOffset } }];\n  }\n  return [{ json: { accion: 'sin_cambios', nuevoOffset: nuevoOffset } }];\n}\nreturn [{ json: { accion: 'sin_cambios', nuevoOffset: nuevoOffset } }];"
+        },
+        "id": "cc5bfefb-1bae-4eed-86e8-26a56109e4ae",
+        "name": "Clasificar updates",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          600,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 1
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.accion }}",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals"
+                },
+                "rightValue": "confirmar_pastilla"
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "391c7326-8714-430b-bd58-fd8e80dcb830",
+        "name": "Es confirmacion?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1080,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 1
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.accion === 'consultar_ultimo' || $json.accion === 'consultar_ultimos5' }}",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true"
+                },
+                "rightValue": ""
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "d8efc13e-7baa-43d9-9ba4-2d141a8e1113",
+        "name": "Es consulta registros?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1080,
+          240
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 1
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.accion }}",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals"
+                },
+                "rightValue": "mostrar_menu"
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "ed3b7a85-0342-4163-9daa-2d03afd66a1b",
+        "name": "Es menu principal?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1080,
+          400
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 1
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.accion }}",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals"
+                },
+                "rightValue": "submenu_pastilla"
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "a4a349d1-9da3-4450-a3c3-98c508a4322f",
+        "name": "Es submenu pastilla?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1080,
+          560
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 1
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.accion }}",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals"
+                },
+                "rightValue": "callback_desconocido"
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "772b5186-c1da-48f6-9e58-a3e4e3554d1b",
+        "name": "Es callback desconocido?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1080,
+          1040
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/sendMessage",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": {
+            "chat_id": "={{ $json.chatId }}",
+            "parse_mode": "HTML",
+            "text": "🤖 <b>AYRA Autom</b>\n\nElegí una opción:",
+            "reply_markup": {
+              "inline_keyboard": [
+                [
+                  {
+                    "text": "💊 Pastilla",
+                    "callback_data": "menu:pill"
+                  }
+                ],
+                [
+                  {
+                    "text": "❌ Salir",
+                    "callback_data": "menu:close"
+                  }
+                ]
+              ]
+            }
+          },
+          "options": {
+            "timeout": 15000
+          }
+        },
+        "id": "28c79b4b-41a1-4597-9df1-b89bf4dbfad2",
+        "name": "Enviar menu principal",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1120,
+          400
+        ],
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 2000
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/answerCallbackQuery",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": {
+            "callback_query_id": "={{ $json.callbackQueryId }}"
+          },
+          "options": {
+            "timeout": 15000
+          }
+        },
+        "id": "aeef03d2-7312-4ddc-a4f6-efff51c5ef7d",
+        "name": "Responder callback submenu",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1120,
+          560
+        ],
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/editMessageText",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": {
+            "chat_id": "={{ $json.chatId }}",
+            "message_id": "={{ $json.messageId }}",
+            "parse_mode": "HTML",
+            "text": "💊 <b>Pastilla</b>\n\nElegí qué querés ver:",
+            "reply_markup": {
+              "inline_keyboard": [
+                [
+                  {
+                    "text": "📋 Último aviso",
+                    "callback_data": "pill:last"
+                  }
+                ],
+                [
+                  {
+                    "text": "🗂️ Últimos 5 registros",
+                    "callback_data": "pill:last5"
+                  }
+                ],
+                [
+                  {
+                    "text": "⬅️ Volver",
+                    "callback_data": "menu:main"
+                  },
+                  {
+                    "text": "❌ Salir",
+                    "callback_data": "menu:close"
+                  }
+                ]
+              ]
+            }
+          },
+          "options": {
+            "timeout": 15000
+          }
+        },
+        "id": "69557a2c-6fde-49eb-8731-07442f0a3cf1",
+        "name": "Editar a submenu pastilla",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1344,
+          560
+        ],
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 2000,
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/answerCallbackQuery",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": {
+            "callback_query_id": "={{ $json.callbackQueryId }}",
+            "text": "Opción no reconocida"
+          },
+          "options": {
+            "timeout": 15000
+          }
+        },
+        "id": "7df091b4-7965-4944-976a-28eab41e062b",
+        "name": "Responder callback desconocido",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1120,
+          720
+        ],
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "MIEQ3VahWrnR8fQo"
+          },
+          "returnAll": true,
+          "orderBy": true,
+          "orderByColumn": "fecha",
+          "orderByDirection": "ASC"
+        },
+        "id": "0b9fcf96-d8f0-4337-9fdc-685e4c0b6ee2",
+        "name": "Leer tabla para menu",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1120,
+          240
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const accion = $('Clasificar updates').first().json.accion;\nconst esFecha = (s) => {\n  const t = String(s);\n  if (t.length !== 10 || t[4] !== '-' || t[7] !== '-') return false;\n  for (let i = 0; i < 10; i = i + 1) {\n    if (i === 4 || i === 7) continue;\n    const c = t[i];\n    if (c < '0' || c > '9') return false;\n  }\n  return true;\n};\nconst label = (s) => String(s).slice(8, 10) + '/' + String(s).slice(5, 7) + '/' + String(s).slice(0, 4);\nconst hora = (v) => {\n  const t = String(v || '');\n  const p = t.indexOf('T');\n  if (p < 0) return '';\n  const hhmm = t.slice(p + 1, p + 6);\n  return hhmm.length === 5 ? hhmm : '';\n};\nconst esTrue = (v) => v === true || ['true', '1'].includes(String(v).toLowerCase());\nconst estadoTxt = (r) => {\n  if (String(r.estado) === 'confirmado') {\n    const h = hora(r.confirmado_at);\n    return '✅ Confirmado' + (h ? ' a las ' + h : '');\n  }\n  return '⏳ Pendiente';\n};\nconst filas = $input.all().map((i) => i.json).filter((r) => r && esFecha(r.fecha));\nfilas.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));\nconst cq = $('Clasificar updates').first().json;\n\nlet texto = '';\nif (accion === 'consultar_ultimo') {\n  const r = filas[filas.length - 1];\n  if (!r) {\n    texto = '📋 <b>Último aviso registrado</b>\\n\\nTodavía no hay registros.';\n  } else {\n    texto = '📋 <b>Último aviso registrado</b>\\n\\n' +\n      'Aviso ' + (Number(r.numero) || 0) + ' · ' + label(r.fecha) + '\\n' +\n      'Estado: ' + estadoTxt(r) +\n      (esTrue(r.aviso_final) ? '\\nRecordatorio: ⚠️ enviado' : '');\n  }\n} else {\n  const ult = filas.slice(-5).reverse();\n  if (ult.length === 0) {\n    texto = '🗂️ <b>Últimos 5 registros</b>\\n\\nTodavía no hay registros.';\n  } else {\n    const lineas = ult.map((r, i) => (i + 1) + '. Aviso ' + (Number(r.numero) || 0) + ' · ' + label(r.fecha) + ' · ' + estadoTxt(r));\n    texto = '🗂️ <b>Últimos 5 registros</b>\\n\\n' + lineas.join('\\n');\n  }\n}\n\nreturn [{ json: {\n  texto: texto,\n  chatId: cq.chatId,\n  messageId: cq.messageId,\n  callbackQueryId: cq.callbackQueryId,\n} }];"
+        },
+        "id": "b67465f2-1edc-4542-bd38-559086714293",
+        "name": "Armar respuesta registros",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1344,
+          240
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/answerCallbackQuery",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": {
+            "callback_query_id": "={{ $json.callbackQueryId }}"
+          },
+          "options": {
+            "timeout": 15000
+          }
+        },
+        "id": "92becf65-c99e-4df2-9476-3545efa316ee",
+        "name": "Responder callback consulta",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1568,
+          240
+        ],
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/editMessageText",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": {
+            "chat_id": "={{ $json.chatId }}",
+            "message_id": "={{ $json.messageId }}",
+            "parse_mode": "HTML",
+            "text": "={{ $json.texto }}",
+            "reply_markup": {
+              "inline_keyboard": [
+                [
+                  {
+                    "text": "📋 Último aviso",
+                    "callback_data": "pill:last"
+                  }
+                ],
+                [
+                  {
+                    "text": "🗂️ Últimos 5 registros",
+                    "callback_data": "pill:last5"
+                  }
+                ],
+                [
+                  {
+                    "text": "⬅️ Volver",
+                    "callback_data": "menu:main"
+                  },
+                  {
+                    "text": "❌ Salir",
+                    "callback_data": "menu:close"
+                  }
+                ]
+              ]
+            }
+          },
+          "options": {
+            "timeout": 15000
+          }
+        },
+        "id": "6adf217d-5b6b-4d5b-aa1c-661978ab9a29",
+        "name": "Editar submenu con registros",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1568,
+          400
+        ],
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 2000,
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "MIEQ3VahWrnR8fQo"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "fecha",
+                "keyValue": "={{ $json.fecha }}"
+              }
+            ]
+          },
+          "limit": 1
+        },
+        "id": "01a4686f-4bb8-47f9-b87f-fd8adadccfa9",
+        "name": "Buscar aviso de esa fecha",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1120,
+          -80
+        ],
+        "alwaysOutputData": true
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 1
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.estado }}",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals"
+                },
+                "rightValue": "pendiente"
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "e607f027-883e-45b0-a443-a4b39706ddbb",
+        "name": "Estaba pendiente?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1400,
+          -80
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "update",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "MIEQ3VahWrnR8fQo"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "fecha",
+                "keyValue": "={{ $json.fecha }}"
+              }
+            ]
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "matchingColumns": [
+              "fecha"
+            ],
+            "value": {
+              "estado": "confirmado",
+              "confirmado_at": "={{ $now.toISO() }}"
+            }
+          },
+          "options": {}
+        },
+        "id": "a42a9707-70d5-4ff8-aa73-d81d4b910cfd",
+        "name": "Marcar como confirmado",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1620,
+          -80
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 1
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.borradoOk }}",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true"
+                },
+                "rightValue": ""
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "294d1813-a945-4e6f-b3c1-9cb91339e75a",
+        "name": "Se borro el recordatorio?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          2500,
+          -80
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "update",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "MIEQ3VahWrnR8fQo"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "fecha",
+                "condition": "eq",
+                "keyValue": "={{ $('Buscar aviso de esa fecha').first().json.fecha }}"
+              }
+            ]
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "matchingColumns": [
+              "fecha"
+            ],
+            "value": {
+              "aviso_final_borrado": true
+            }
+          },
+          "options": {}
+        },
+        "id": "d41b77b1-0395-49f6-b8f9-fa3095443a54",
+        "name": "Marcar recordatorio borrado",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          2720,
+          -80
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/answerCallbackQuery",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": {
+            "callback_query_id": "={{ $('Clasificar updates').first().json.callbackQueryId }}",
+            "text": "={{ $json.estado ? '☑️ Ese aviso ya estaba registrado' : '❌ No encontré ese aviso' }}"
+          },
+          "options": {
+            "timeout": 15000
+          }
+        },
+        "id": "edf17945-52cd-4fc2-8c81-349a7f3ec481",
+        "name": "Responder callback ya registrado",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1620,
+          80
+        ],
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 1
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.accion }}",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals"
+                },
+                "rightValue": "volver_menu"
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "e0a525b1-124e-46ad-868a-be18f542d8bf",
+        "name": "Es volver menu?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1080,
+          720
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 1
+            },
+            "conditions": [
+              {
+                "leftValue": "={{ $json.accion }}",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals"
+                },
+                "rightValue": "cerrar_menu"
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "0f5562ff-9cd9-4663-b703-ce08c640338e",
+        "name": "Es cerrar menu?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1080,
+          880
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/answerCallbackQuery",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": {
+            "callback_query_id": "={{ $json.callbackQueryId }}"
+          },
+          "options": {
+            "timeout": 15000
+          }
+        },
+        "id": "fd38cc71-631e-4324-81d1-83d225dabffa",
+        "name": "Responder callback volver",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1120,
+          720
+        ],
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/editMessageText",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": {
+            "chat_id": "={{ $json.chatId }}",
+            "message_id": "={{ $json.messageId }}",
+            "parse_mode": "HTML",
+            "text": "🤖 <b>AYRA Autom</b>\n\nElegí una opción:",
+            "reply_markup": {
+              "inline_keyboard": [
+                [
+                  {
+                    "text": "💊 Pastilla",
+                    "callback_data": "menu:pill"
+                  }
+                ],
+                [
+                  {
+                    "text": "❌ Salir",
+                    "callback_data": "menu:close"
+                  }
+                ]
+              ]
+            }
+          },
+          "options": {
+            "timeout": 15000
+          }
+        },
+        "id": "3c921dab-cbe3-4f46-b416-744b57434edf",
+        "name": "Editar a menu principal",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1344,
+          720
+        ],
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 2000,
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/answerCallbackQuery",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": {
+            "callback_query_id": "={{ $json.callbackQueryId }}"
+          },
+          "options": {
+            "timeout": 15000
+          }
+        },
+        "id": "a1d6d534-5ffe-438f-a96a-622ad613fc8e",
+        "name": "Responder callback cerrar",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1120,
+          880
+        ],
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/deleteMessage",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": {
+            "chat_id": "={{ $json.chatId }}",
+            "message_id": "={{ $json.messageId }}"
+          },
+          "options": {
+            "timeout": 15000
+          }
+        },
+        "id": "8699cdfd-610a-4a01-98d5-6e3d98bbc56f",
+        "name": "Borrar mensaje menu",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1344,
+          880
+        ],
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "Q4mN7vX2tK9pLw3R"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "clave",
+                "keyValue": "telegram"
+              }
+            ]
+          },
+          "limit": 1
+        },
+        "id": "dbcc213e-d838-4e43-a05c-32bac521ed8b",
+        "name": "Leer estado bot",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          160,
+          0
+        ],
+        "alwaysOutputData": true
+      },
+      {
+        "parameters": {
+          "operation": "update",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "Q4mN7vX2tK9pLw3R"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "clave",
+                "keyValue": "telegram"
+              }
+            ]
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "matchingColumns": [
+              "clave"
+            ],
+            "value": {
+              "offset": "={{ $json.nuevoOffset }}"
+            }
+          },
+          "options": {}
+        },
+        "id": "ab69a774-0607-48a6-8b24-a82cea7021b4",
+        "name": "Guardar offset",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          780,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "return [{ json: $('Clasificar updates').first().json }];"
+        },
+        "id": "59b5b95b-cb39-427a-899c-4a48dcceec5d",
+        "name": "Restaurar accion",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          900,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const cq = $('Clasificar updates').first().json;\nconst row = $('Buscar aviso de esa fecha').first().json;\nconst fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hour12: false });\nconst hhmm = fmt.format(new Date());\nconst fechaLabel = String(row.fecha).slice(8, 10) + '/' + String(row.fecha).slice(5, 7) + '/' + String(row.fecha).slice(0, 4);\n\nconst items = [\n  { json: { tgMethod: 'answerCallbackQuery', tgBody: { callback_query_id: cq.callbackQueryId, text: '✅ Listo, quedó registrado' } } },\n  { json: { tgMethod: 'editMessageText', tgBody: {\n      chat_id: cq.chatId,\n      message_id: row.message_id,\n      parse_mode: 'HTML',\n      text: '✅ <b>Confirmado</b> a las ' + hhmm + '\\n\\nAviso ' + (Number(row.numero) || 0) + ' · ' + fechaLabel,\n      reply_markup: { inline_keyboard: [] },\n  } } },\n];\nconst remId = Number(row.aviso_final_message_id || 0);\nif (remId > 0) {\n  items.push({ json: { tgMethod: 'deleteMessage', tgBody: { chat_id: cq.chatId, message_id: remId } } });\n}\nreturn items;"
+        },
+        "id": "fb2b0164-c1a6-4c24-8ed0-145f2b5c3893",
+        "name": "Preparar acciones confirmacion",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1840,
+          -80
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "=https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/{{ $json.tgMethod }}",
+          "sendBody": true,
+          "contentType": "raw",
+          "rawContentType": "application/json",
+          "body": "={{ JSON.stringify($json.tgBody) }}",
+          "options": {
+            "timeout": 15000
+          }
+        },
+        "id": "900fbee7-2536-46db-bd58-c4b0e9db67f9",
+        "name": "Telegram acciones confirmacion",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          2060,
+          -80
+        ],
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "jsCode": "const row = $('Buscar aviso de esa fecha').first().json;\nconst remId = Number(row.aviso_final_message_id || 0);\nlet borradoOk = false;\nif (remId > 0) {\n  const all = $input.all();\n  const resp = all[2] && all[2].json;\n  borradoOk = !!(resp && resp.ok === true);\n}\nreturn [{ json: { borradoOk: borradoOk, fecha: row.fecha } }];"
+        },
+        "id": "1fa1ee95-94c8-492b-a69b-454269bfd617",
+        "name": "Revisar acciones confirmacion",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2280,
+          -80
+        ]
+      }
+    ],
+    "connections": {
+      "Poll cada 5 s": {
+        "main": [
+          [
+            {
+              "node": "Leer estado bot",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Preparar offset": {
+        "main": [
+          [
+            {
+              "node": "Telegram getUpdates",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Telegram getUpdates": {
+        "main": [
+          [
+            {
+              "node": "Clasificar updates",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Clasificar updates": {
+        "main": [
+          [
+            {
+              "node": "Guardar offset",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Es confirmacion?": {
+        "main": [
+          [
+            {
+              "node": "Buscar aviso de esa fecha",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Es consulta registros?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Es consulta registros?": {
+        "main": [
+          [
+            {
+              "node": "Leer tabla para menu",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Es menu principal?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Es menu principal?": {
+        "main": [
+          [
+            {
+              "node": "Enviar menu principal",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Es submenu pastilla?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Es submenu pastilla?": {
+        "main": [
+          [
+            {
+              "node": "Responder callback submenu",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Editar a submenu pastilla",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Es volver menu?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Es callback desconocido?": {
+        "main": [
+          [
+            {
+              "node": "Responder callback desconocido",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          []
+        ]
+      },
+      "Leer tabla para menu": {
+        "main": [
+          [
+            {
+              "node": "Armar respuesta registros",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          []
+        ]
+      },
+      "Armar respuesta registros": {
+        "main": [
+          [
+            {
+              "node": "Responder callback consulta",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Editar submenu con registros",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          []
+        ]
+      },
+      "Buscar aviso de esa fecha": {
+        "main": [
+          [
+            {
+              "node": "Estaba pendiente?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          []
+        ]
+      },
+      "Estaba pendiente?": {
+        "main": [
+          [
+            {
+              "node": "Marcar como confirmado",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Responder callback ya registrado",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Se borro el recordatorio?": {
+        "main": [
+          [
+            {
+              "node": "Marcar recordatorio borrado",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          []
+        ]
+      },
+      "Es volver menu?": {
+        "main": [
+          [
+            {
+              "node": "Responder callback volver",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Editar a menu principal",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Es cerrar menu?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Es cerrar menu?": {
+        "main": [
+          [
+            {
+              "node": "Responder callback cerrar",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Borrar mensaje menu",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Es callback desconocido?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Leer estado bot": {
+        "main": [
+          [
+            {
+              "node": "Preparar offset",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Guardar offset": {
+        "main": [
+          [
+            {
+              "node": "Restaurar accion",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Restaurar accion": {
+        "main": [
+          [
+            {
+              "node": "Es confirmacion?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Marcar como confirmado": {
+        "main": [
+          [
+            {
+              "node": "Preparar acciones confirmacion",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Marcar recordatorio borrado": {
+        "main": [
+          []
+        ]
+      },
+      "Preparar acciones confirmacion": {
+        "main": [
+          [
+            {
+              "node": "Telegram acciones confirmacion",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Telegram acciones confirmacion": {
+        "main": [
+          [
+            {
+              "node": "Revisar acciones confirmacion",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Revisar acciones confirmacion": {
+        "main": [
+          [
+            {
+              "node": "Se borro el recordatorio?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "availableInMCP": true,
+      "timezone": "America/Argentina/Buenos_Aires",
+      "executionTimeout": 30,
+      "saveDataSuccessExecution": "all",
+      "saveDataErrorExecution": "all"
+    },
+    "staticData": {
+      "node:Poll cada 5 s": {
+        "recurrenceRules": [
+          null
+        ],
+        "recurrenceRuleSignatures": [
+          null
+        ]
+      }
+    },
+    "meta": {},
+    "nodeGroups": [],
+    "pinData": {},
+    "versionId": "10fd383c-2ad7-489b-8b1a-4213752d7dab",
+    "activeVersionId": "10fd383c-2ad7-489b-8b1a-4213752d7dab",
+    "versionCounter": 11,
+    "triggerCount": 1,
+    "sourceWorkflowId": null,
+    "tags": []
+  }
+]
